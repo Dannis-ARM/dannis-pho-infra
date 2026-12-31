@@ -1,0 +1,23 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+terraform.tfvars
+*.auto.tfvars
+
+# Keep the lock file if it gets generated
+!.terraform.lock.hcl
+
+# Secrets
+.env
+.env.terraform
+.env.*.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

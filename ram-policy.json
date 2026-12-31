@@ -1,0 +1,68 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:ListObjects",
+        "oss:ListMultipartUploads"
+      ],
+      "Resource": [
+        "acs:oss:*:*:${bucket_name}"
+      ],
+      "Condition": {
+        "StringLike": {
+          "oss:Prefix": [
+            "photos/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:GetObject",
+        "oss:PutObject",
+        "oss:AbortMultipartUpload",
+        "oss:ListParts"
+      ],
+      "Resource": [
+        "acs:oss:*:*:${bucket_name}/photos/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:GetBucketInfo"
+      ],
+      "Resource": [
+        "acs:oss:*:*:${bucket_name}"
+      ]
+    },
+    {
+      "Effect": "Deny",
+      "Action": [
+        "oss:DeleteObject",
+        "oss:DeleteObjectVersion",
+        "oss:DeleteBucket",
+        "oss:PutBucketLifecycle",
+        "oss:DeleteBucketLifecycle",
+        "oss:PutBucketVersioning",
+        "oss:PutBucketAcl",
+        "oss:PutBucketPolicy",
+        "oss:DeleteBucketPolicy",
+        "oss:PutBucketPublicAccessBlock",
+        "oss:PutBucketArchiveDirectRead",
+        "oss:PutBucketEncryption",
+        "oss:PutBucketReferer",
+        "oss:PutBucketLogging",
+        "oss:PutBucketWebsite",
+        "oss:PutBucketCors"
+      ],
+      "Resource": [
+        "acs:oss:*:*:${bucket_name}",
+        "acs:oss:*:*:${bucket_name}/*"
+      ]
+    }
+  ]
+}

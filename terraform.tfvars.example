@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is gitignored.
+region = "cn-shanghai"
+
+# Must be globally unique across all Alibaba Cloud accounts.
+bucket_name = "replace-with-a-unique-bucket-name"
+
+archive_after_days            = 30
+noncurrent_archive_after_days = 30
+
+# One RAM user per family member. AccessKeys are created manually
+# (see README), never by Terraform.
+family_users = [
+  "pho-member-1",
+]
+
+policy_name = "pho-family-photo-access"
