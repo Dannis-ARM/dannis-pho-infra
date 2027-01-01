@@ -151,6 +151,13 @@ class Tester:
             self.client.head_bucket(Bucket=self.bucket)
             return "bucket reachable"
 
+        def list_buckets():
+            resp = self.client.list_buckets()
+            names = [b["Name"] for b in resp.get("Buckets", [])]
+            if self.bucket not in names:
+                raise ValueError("configured bucket not returned")
+            return f"listed {len(names)} bucket(s), including {self.bucket}"
+
         def multipart():
             size = 5 * 1024 * 1024
             part = b"m" * size
@@ -181,7 +188,8 @@ class Tester:
             return f"multipart upload {size} bytes ok"
 
         # --- allowed operations ---
-        self.expect_allowed("HeadBucket (GetBucketInfo)", head_bucket)
+        self.expect_allowed("ListBuckets", list_buckets)
+        self.expect_allowed("HeadBucket", head_bucket)
         self.expect_allowed("PutObject under photos/", put_object)
         self.expect_allowed("GetObject under photos/", get_object)
         self.expect_allowed("ListObjectsV2 under photos/_access_test/", list_prefix)

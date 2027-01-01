@@ -33,10 +33,21 @@
     {
       "Effect": "Allow",
       "Action": [
-        "oss:GetBucketInfo"
+        "oss:HeadBucket",
+        "oss:GetBucketInfo",
+        "oss:GetBucketLocation"
       ],
       "Resource": [
         "acs:oss:*:*:${bucket_name}"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:ListBuckets"
+      ],
+      "Resource": [
+        "acs:oss:*:*:*"
       ]
     },
     {

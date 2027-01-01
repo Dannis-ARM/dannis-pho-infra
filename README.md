@@ -142,7 +142,7 @@ uv run scripts/verify_access.py --skip-multipart   # skip the 5 MiB upload test
 
 | Expected result | Checks |
 |---|---|
-| **Allowed** | HeadBucket, PutObject/GetObject under `photos/`, ListObjectsV2 under `photos/_access_test/`, multipart upload |
+| **Allowed** | HeadBucket, GetBucketLocation, ListBuckets, PutObject/GetObject under `photos/`, ListObjectsV2 under `photos/_access_test/`, multipart upload |
 | **Denied** | PutObject outside `photos/`, DeleteObject, DeleteObjectVersion, ListObjectsV2 at bucket root or outside `photos/` |
 
 Test objects remain under `photos/_access_test/<run-id>/` because the key has
@@ -190,9 +190,11 @@ applies.
 - **Versioning** is hardcoded `Enabled` in the module, not a variable.
 - **Noncurrent versions are archived, never auto-expired**; lifecycle has no
   `expiration` rule for photos.
-- **Pho RAM policy** allows only `photos/*` reads/writes/list/multipart and
-  explicitly denies `DeleteObject`, `DeleteObjectVersion`, `DeleteBucket`, and
-  bucket configuration writes.
+- **Pho RAM policy** allows only `photos/*` reads/writes/list/multipart plus
+  read-only bucket metadata (`HeadBucket`, `GetBucketInfo`,
+  `GetBucketLocation`) and account-level `ListBuckets` (needed by S3 drive
+  clients), and explicitly denies `DeleteObject`, `DeleteObjectVersion`,
+  `DeleteBucket`, and bucket configuration writes.
 - **Public access** is blocked at bucket level and ACL is `private`.
 - **`prevent_destroy`** is set on the bucket, RAM users, and policy.
 - **No AccessKeys in Terraform**: secrets stay out of state and git.
@@ -219,3 +221,6 @@ applies.
 - **Validation**: CI runs `terraform validate` on every PR. Run it locally after
   changing modules; a live `terraform apply` is still required to confirm cloud
   API behavior.
+
+### User Tools
+https://pho.tools/zh/
