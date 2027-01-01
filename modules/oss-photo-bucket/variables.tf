@@ -1,9 +1,3 @@
-variable "region" {
-  description = "Alibaba Cloud region for the OSS bucket"
-  type        = string
-  default     = "cn-shanghai"
-}
-
 variable "bucket_name" {
   description = "Globally unique OSS bucket name (3-63 chars, lowercase letters, digits, hyphens)"
   type        = string
@@ -36,19 +30,13 @@ variable "noncurrent_archive_after_days" {
   }
 }
 
-variable "family_users" {
-  description = "RAM user names for family members (one per person); each gets the least-privilege policy"
-  type        = set(string)
-  default     = []
+variable "abort_multipart_after_days" {
+  description = "Days before incomplete multipart uploads are aborted"
+  type        = number
+  default     = 7
 
   validation {
-    condition     = alltrue([for u in var.family_users : can(regex("^[a-zA-Z0-9._-]{1,64}$", u))])
-    error_message = "Each RAM user name must match ^[a-zA-Z0-9._-]{1,64}$."
+    condition     = var.abort_multipart_after_days >= 1
+    error_message = "abort_multipart_after_days must be >= 1."
   }
-}
-
-variable "policy_name" {
-  description = "Name of the custom RAM policy for Pho"
-  type        = string
-  default     = "pho-family-photo-access"
 }

@@ -1,0 +1,12 @@
+[project]
+name = "dannis-pho-infra"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Dannis", email = "hzzhanyuyang@gmail.com" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "boto3>=1.42.97",
+]

@@ -1,8 +1,12 @@
+locals {
+  policy_name = "pho-${var.environment}-family-photo-access"
+}
+
 resource "alicloud_ram_user" "family" {
   for_each = var.family_users
 
-  name         = each.value
-  display_name = each.value
+  name         = "pho-${var.environment}-${each.value}"
+  display_name = "pho-${var.environment}-${each.value}"
 
   lifecycle {
     prevent_destroy = true
@@ -10,11 +14,11 @@ resource "alicloud_ram_user" "family" {
 }
 
 resource "alicloud_ram_policy" "pho" {
-  policy_name     = var.policy_name
+  policy_name = local.policy_name
   policy_document = templatefile("${path.module}/ram-policy.json", {
     bucket_name = var.bucket_name
   })
-  description = "Least-privilege access for Pho: read/write/list only under photos/, no delete"
+  description = "Least-privilege Pho access (${var.environment}): read/write/list under photos/, no delete"
 
   lifecycle {
     prevent_destroy = true

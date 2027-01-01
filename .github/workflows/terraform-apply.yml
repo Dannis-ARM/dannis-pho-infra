@@ -1,0 +1,39 @@
+name: terraform-apply
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  apply:
+    name: apply
+    runs-on: ubuntu-latest
+    # push to main -> dev; push release tag v* -> prod; manual dispatch -> dev
+    environment: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'prod' || 'dev' }}
+    defaults:
+      run:
+        working-directory: environments/${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'prod' || 'dev' }}
+    env:
+      ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+      ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+      TF_VAR_region: ${{ vars.TF_REGION }}
+      TF_VAR_bucket_name: ${{ vars.TF_BUCKET_NAME }}
+      TF_VAR_family_users: ${{ vars.TF_FAMILY_USERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Init & Apply
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve -input=false -lock-timeout=5m

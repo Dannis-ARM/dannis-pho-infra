@@ -4,6 +4,8 @@ resource "alicloud_oss_bucket" "photos" {
   redundancy_type = "LRS"
   force_destroy   = false
 
+  # Always enabled and never configurable: versioning is the main protection
+  # against accidental overwrite/delete of family photos.
   versioning {
     status = "Enabled"
   }
@@ -22,8 +24,8 @@ resource "alicloud_oss_bucket" "photos" {
       storage_class = "Archive"
     }
 
-    # Versioning is enabled, so overwrites/deletes leave noncurrent versions
-    # behind. Archive them too, otherwise they stay in Standard forever.
+    # Noncurrent versions are archived, never expired. Deleting old versions
+    # automatically would weaken protection against accidental deletion.
     noncurrent_version_transition {
       days          = var.noncurrent_archive_after_days
       storage_class = "Archive"
@@ -36,7 +38,7 @@ resource "alicloud_oss_bucket" "photos" {
     enabled = true
 
     abort_multipart_upload {
-      days = 7
+      days = var.abort_multipart_after_days
     }
   }
 

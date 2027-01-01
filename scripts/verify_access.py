@@ -7,8 +7,8 @@ photos/_access_test/; it cannot delete them (deletion is expected to be
 denied by the policy). The bucket owner can clean them up manually.
 
 Required env vars:
-  ALIYUN_ACCESS_KEY_ID
-  ALIYUN_ACCESS_KEY_SECRET
+  ALIBABA_CLOUD_ACCESS_KEY_ID
+  ALIBABA_CLOUD_ACCESS_KEY_SECRET
   OSS_BUCKET
   OSS_REGION          (default: cn-shanghai)
 Optional:
@@ -17,9 +17,6 @@ Optional:
   OSS_SIGNATURE_VERSION s3v4 (default) | s3
   OSS_SKIP_MULTIPART  1 to skip the 5 MiB multipart test
 
-Usage:
-  python3 scripts/verify_access.py
-  python3 scripts/verify_access.py --skip-multipart
 """
 
 from __future__ import annotations
@@ -30,18 +27,14 @@ import sys
 import time
 import uuid
 from pathlib import Path
-
-try:
-    import boto3
-    from botocore.config import Config
-    from botocore.exceptions import BotoCoreError, ClientError
-except ImportError:  # pragma: no cover
-    sys.exit("Missing dependency: pip install boto3  (or: pip install -r scripts/requirements.txt)")
+import boto3
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 
 REQUIRED_ENV = (
-    "ALIYUN_ACCESS_KEY_ID",
-    "ALIYUN_ACCESS_KEY_SECRET",
+    "ALIBABA_CLOUD_ACCESS_KEY_ID",
+    "ALIBABA_CLOUD_ACCESS_KEY_SECRET",
     "OSS_BUCKET",
 )
 
@@ -79,8 +72,8 @@ class Tester:
             "s3",
             endpoint_url=endpoint,
             region_name=region,
-            aws_access_key_id=os.environ["ALIYUN_ACCESS_KEY_ID"],
-            aws_secret_access_key=os.environ["ALIYUN_ACCESS_KEY_SECRET"],
+            aws_access_key_id=os.environ["ALIBABA_CLOUD_ACCESS_KEY_ID"],
+            aws_secret_access_key=os.environ["ALIBABA_CLOUD_ACCESS_KEY_SECRET"],
             config=Config(
                 signature_version=signature,
                 s3={"addressing_style": addressing},

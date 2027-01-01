@@ -1,0 +1,45 @@
+terraform {
+  required_version = ">= 1.6.0"
+
+  required_providers {
+    alicloud = {
+      source  = "aliyun/alicloud"
+      version = "~> 2.8"
+    }
+  }
+}
+
+provider "alicloud" {
+  region = var.region
+}
+
+module "pho" {
+  source = "../../modules/pho-environment"
+
+  environment                   = "dev"
+  region                        = var.region
+  bucket_name                   = var.bucket_name
+  archive_after_days            = var.archive_after_days
+  noncurrent_archive_after_days = var.noncurrent_archive_after_days
+  family_users                  = var.family_users
+}
+
+output "bucket_name" {
+  value = module.pho.bucket_name
+}
+
+output "endpoint" {
+  value = module.pho.endpoint
+}
+
+output "region" {
+  value = module.pho.region
+}
+
+output "ram_user_names" {
+  value = module.pho.ram_user_names
+}
+
+output "ram_policy_name" {
+  value = module.pho.ram_policy_name
+}

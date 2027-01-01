@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (gitignored). CI uses GitHub Environment variables.
+region = "cn-shanghai"
+
+# Prod bucket: real family photos.
+bucket_name = "dannis-pho-prod-replace-me"
+
+archive_after_days            = 30
+noncurrent_archive_after_days = 30
+
+# RAM users become pho-prod-<name>.
+family_users = [
+  "member-1",
+]
