@@ -26,9 +26,6 @@ jobs:
     env:
       ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
       ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
-      TF_VAR_region: ${{ vars.TF_REGION }}
-      TF_VAR_bucket_name: ${{ vars.TF_BUCKET_NAME }}
-      TF_VAR_family_users: ${{ vars.TF_FAMILY_USERS }}
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3

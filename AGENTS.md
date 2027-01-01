@@ -8,3 +8,7 @@ Use the current official environment variable names, not the legacy `ALICLOUD_*`
 |---|---|---|
 | AccessKey ID | `ALICLOUD_ACCESS_KEY` | `ALIBABA_CLOUD_ACCESS_KEY_ID` |
 | AccessKey Secret | `ALICLOUD_SECRET_KEY` | `ALIBABA_CLOUD_ACCESS_KEY_SECRET` |
+
+## Regions
+
+Use `cn-hangzhou` (lowercase, hyphenated). Do not use `cn-shanghai` or misspell it as `hangzou`.

@@ -1,6 +1,6 @@
 variable "region" {
   type    = string
-  default = "cn-shanghai"
+  default = "cn-hangzhou"
 }
 
 variable "bucket_name" {

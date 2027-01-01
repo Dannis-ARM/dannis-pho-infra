@@ -10,7 +10,7 @@ Required env vars:
   ALIBABA_CLOUD_ACCESS_KEY_ID
   ALIBABA_CLOUD_ACCESS_KEY_SECRET
   OSS_BUCKET
-  OSS_REGION          (default: cn-shanghai)
+  OSS_REGION          (default: cn-hangzhou)
 Optional:
   OSS_ENDPOINT        (default: https://oss-<region>.aliyuncs.com)
   OSS_ADDRESSING_STYLE  path (default) | virtual
@@ -62,7 +62,7 @@ def load_dotenv() -> None:
 class Tester:
     def __init__(self, *, skip_multipart: bool) -> None:
         self.skip_multipart = skip_multipart
-        region = os.environ.get("OSS_REGION", "cn-shanghai")
+        region = os.environ.get("OSS_REGION", "cn-hangzhou")
         self.bucket = os.environ["OSS_BUCKET"]
         endpoint = os.environ.get("OSS_ENDPOINT", f"https://oss-{region}.aliyuncs.com")
         addressing = os.environ.get("OSS_ADDRESSING_STYLE", "path")
@@ -253,7 +253,7 @@ def main() -> int:
         print("Set them in the environment or in .env (see README).", file=sys.stderr)
         return 2
 
-    print(f"Bucket: {os.environ['OSS_BUCKET']}  Region: {os.environ.get('OSS_REGION', 'cn-shanghai')}")
+    print(f"Bucket: {os.environ['OSS_BUCKET']}  Region: {os.environ.get('OSS_REGION', 'cn-hangzhou')}")
     print("AccessKey: loaded from environment/.env (hidden)")
     try:
         return Tester(skip_multipart=args.skip_multipart).run()

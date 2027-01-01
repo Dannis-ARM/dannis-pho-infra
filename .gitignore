@@ -5,7 +5,6 @@
 *.tfplan
 crash.log
 crash.*.log
-terraform.tfvars
 *.auto.tfvars
 
 # Keep the lock file if it gets generated

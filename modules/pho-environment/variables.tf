@@ -11,7 +11,7 @@ variable "environment" {
 variable "region" {
   description = "Alibaba Cloud region for the OSS bucket"
   type        = string
-  default     = "cn-shanghai"
+  default     = "cn-hangzhou"
 }
 
 variable "bucket_name" {
