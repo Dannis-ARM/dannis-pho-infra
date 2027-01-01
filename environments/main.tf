@@ -7,6 +7,17 @@ terraform {
       version = "~> 2.8"
     }
   }
+
+  # Shared backend settings. The environment-specific state prefix is supplied
+  # at init time via -backend-config=<env>/backend.hcl.
+  backend "oss" {
+    bucket  = "dannis-tfstate-1469991194280974"
+    region  = "cn-hangzhou"
+    encrypt = true
+
+    tablestore_table    = "terraform_state_lock"
+    tablestore_endpoint = "https://dannis-tfstate.cn-hangzhou.ots.aliyuncs.com"
+  }
 }
 
 provider "alicloud" {
@@ -14,9 +25,9 @@ provider "alicloud" {
 }
 
 module "pho" {
-  source = "../../modules/pho-environment"
+  source = "../modules/pho-environment"
 
-  environment                   = "prod"
+  environment                   = var.environment
   region                        = var.region
   bucket_name                   = var.bucket_name
   archive_after_days            = var.archive_after_days

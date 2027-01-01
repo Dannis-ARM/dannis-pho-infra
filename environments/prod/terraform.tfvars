@@ -1,5 +1,6 @@
 # Committed non-sensitive inputs. Edit via PR.
-region = "cn-hangzhou"
+environment = "prod"
+region      = "cn-hangzhou"
 
 # Prod bucket: real family photos.
 bucket_name = "dannis-pho-prod-cn-hangzhou-1469991194280974"

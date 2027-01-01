@@ -1,5 +1,6 @@
 # Committed non-sensitive inputs. Edit via PR.
-region = "cn-hangzhou"
+environment = "dev"
+region      = "cn-hangzhou"
 
 # Dev bucket, separate from prod.
 bucket_name = "dannis-pho-dev-cn-hangzhou-1469991194280974"

@@ -1,3 +1,13 @@
+variable "environment" {
+  description = "Environment name (dev/prod); prefixes RAM user and policy names"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]{1,16}$", var.environment))
+    error_message = "environment must match ^[a-z0-9-]{1,16}$."
+  }
+}
+
 variable "region" {
   type    = string
   default = "cn-hangzhou"
