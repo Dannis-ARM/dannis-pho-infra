@@ -183,7 +183,7 @@ Phase 1 uses one static deployment AccessKey per environment stored as GitHub
 |---|---|---|
 | `terraform-plan.yml` | Pull request → `main` | `terraform fmt -check`, `init`, `validate`, `plan` for `dev` and `prod` in parallel; read-only |
 | `terraform-apply.yml` | Push to `main` | `apply` **dev** automatically |
-| `terraform-apply.yml` | Push tag `v*` (e.g. `v1.0.0`) | `apply` **prod** — the only prod trigger |
+| `terraform-apply.yml` | Push release tag `v*` or `release-*` (e.g. `v1.0.0`, `release-1.0.0`) | `apply` **prod** — the only prod trigger |
 | `terraform-apply.yml` | Manual `workflow_dispatch` | `apply` **dev** |
 
 Configure each GitHub Environment (`dev`, `prod`):
@@ -199,8 +199,8 @@ Non-sensitive inputs come from the committed
 
 > [!WARNING]
 > Add **Required reviewers** to the `prod` GitHub Environment. Prod applies run
-> only from `v*` tags, but the environment approval is the human gate before
-> touching production photos.
+> only from `v*` or `release-*` tags, but the environment approval is the human
+> gate before touching production photos.
 
 Use the same deployment permission template for dev and prod; only the
 resources each environment's credentials can reach differ. There is no GitHub
