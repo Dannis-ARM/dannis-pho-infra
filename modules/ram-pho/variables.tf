@@ -9,12 +9,12 @@ variable "environment" {
 }
 
 variable "bucket_name" {
-  description = "OSS bucket the policy applies to"
+  description = "Shared OSS bucket that the per-user policies apply to"
   type        = string
 }
 
 variable "family_users" {
-  description = "Short names for family members (without environment prefix)"
+  description = "Short names for family members; each gets its own policy scoped to photos/<name>/"
   type        = set(string)
   default     = []
 

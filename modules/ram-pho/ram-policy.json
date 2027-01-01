@@ -4,8 +4,7 @@
     {
       "Effect": "Allow",
       "Action": [
-        "oss:ListObjects",
-        "oss:ListMultipartUploads"
+        "oss:ListObjects"
       ],
       "Resource": [
         "acs:oss:*:*:${bucket_name}"
@@ -13,7 +12,8 @@
       "Condition": {
         "StringLike": {
           "oss:Prefix": [
-            "photos/*"
+            "photos/${username}",
+            "photos/${username}/*"
           ]
         }
       }
@@ -27,7 +27,7 @@
         "oss:ListParts"
       ],
       "Resource": [
-        "acs:oss:*:*:${bucket_name}/photos/*"
+        "acs:oss:*:*:${bucket_name}/photos/${username}/*"
       ]
     },
     {

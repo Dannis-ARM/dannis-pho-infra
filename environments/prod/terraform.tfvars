@@ -1,4 +1,4 @@
-# Copy to terraform.tfvars (gitignored). CI uses GitHub Environment variables.
+# Committed non-sensitive inputs. Edit via PR.
 region = "cn-hangzhou"
 
 # Prod bucket: real family photos.
@@ -7,7 +7,8 @@ bucket_name = "dannis-pho-prod-cn-hangzhou-1469991194280974"
 archive_after_days            = 30
 noncurrent_archive_after_days = 30
 
-# RAM users become pho-prod-<name>.
+# Each member gets RAM user pho-prod-<name>, policy pho-prod-<name>-access,
+# scoped to photos/<name>/.
 family_users = [
   "yuyang",
   "jianing"

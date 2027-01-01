@@ -32,7 +32,12 @@ variable "noncurrent_archive_after_days" {
 }
 
 variable "family_users" {
-  description = "Short family member names; RAM users are named pho-<env>-<name>"
+  description = "Short family member names; each gets RAM user pho-<env>-<name>, policy pho-<env>-<name>-access, and prefix photos/<name>/"
   type        = set(string)
   default     = []
+
+  validation {
+    condition     = alltrue([for u in var.family_users : can(regex("^[a-zA-Z0-9._-]{1,48}$", u))])
+    error_message = "Each family member name must match ^[a-zA-Z0-9._-]{1,48}$."
+  }
 }

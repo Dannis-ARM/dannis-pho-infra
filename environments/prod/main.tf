@@ -40,6 +40,10 @@ output "ram_user_names" {
   value = module.pho.ram_user_names
 }
 
-output "ram_policy_name" {
-  value = module.pho.ram_policy_name
+output "ram_policy_names" {
+  value = module.pho.ram_policy_names
+}
+
+output "ram_user_prefixes" {
+  value = module.pho.ram_user_prefixes
 }

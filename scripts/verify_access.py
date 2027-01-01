@@ -3,7 +3,7 @@
 
 Credentials are read from environment variables or a .env file and are
 never printed. The script only creates a few small test objects under
-photos/_access_test/; it cannot delete them (deletion is expected to be
+<OSS_PREFIX>/_access_test/; it cannot delete them (deletion is expected to be
 denied by the policy). The bucket owner can clean them up manually.
 
 Required env vars:
@@ -12,8 +12,9 @@ Required env vars:
   OSS_BUCKET
   OSS_REGION          (default: cn-hangzhou)
 Optional:
+  OSS_PREFIX          (default: photos) - use your own user prefix, e.g. photos/yuyang
   OSS_ENDPOINT        (default: https://oss-<region>.aliyuncs.com)
-  OSS_ADDRESSING_STYLE  path (default) | virtual
+  OSS_ADDRESSING_STYLE  virtual (default) | path
   OSS_SIGNATURE_VERSION s3v4 (default) | s3
   OSS_SKIP_MULTIPART  1 to skip the 5 MiB multipart test
 
@@ -65,7 +66,7 @@ class Tester:
         region = os.environ.get("OSS_REGION", "cn-hangzhou")
         self.bucket = os.environ["OSS_BUCKET"]
         endpoint = os.environ.get("OSS_ENDPOINT", f"https://oss-{region}.aliyuncs.com")
-        addressing = os.environ.get("OSS_ADDRESSING_STYLE", "path")
+        addressing = os.environ.get("OSS_ADDRESSING_STYLE", "virtual")
         signature = os.environ.get("OSS_SIGNATURE_VERSION", "s3v4")
 
         self.client = boto3.client(
@@ -77,12 +78,15 @@ class Tester:
             config=Config(
                 signature_version=signature,
                 s3={"addressing_style": addressing},
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
                 retries={"max_attempts": 1},
             ),
         )
         self.results: list[tuple[str, str, str, str]] = []
         self.run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
-        self.prefix = f"photos/_access_test/{self.run_id}/"
+        base_prefix = os.environ.get("OSS_PREFIX", "photos").rstrip("/")
+        self.prefix = f"{base_prefix}/_access_test/{self.run_id}/"
 
     # -- helpers ---------------------------------------------------------
     def _record(self, name: str, expected: str, ok: bool, detail: str) -> None:
@@ -190,19 +194,27 @@ class Tester:
         # --- allowed operations ---
         self.expect_allowed("ListBuckets", list_buckets)
         self.expect_allowed("HeadBucket", head_bucket)
-        self.expect_allowed("PutObject under photos/", put_object)
-        self.expect_allowed("GetObject under photos/", get_object)
-        self.expect_allowed("ListObjectsV2 under photos/_access_test/", list_prefix)
+        self.expect_allowed("PutObject under own prefix", put_object)
+        self.expect_allowed("GetObject under own prefix", get_object)
+        self.expect_allowed("ListObjectsV2 under own prefix", list_prefix)
         if self.skip_multipart:
             print("[SKIP] Multipart upload (--skip-multipart)")
         else:
-            self.expect_allowed("Multipart upload under photos/", multipart)
+            self.expect_allowed("Multipart upload under own prefix", multipart)
 
         # --- denied operations ---
         self.expect_denied(
-            "PutObject outside photos/ (index/)",
+            "PutObject outside own prefix (index/)",
             lambda: self.client.put_object(
                 Bucket=self.bucket, Key=f"index/_access_test_{self.run_id}.txt", Body=b"x"
+            ),
+        )
+        self.expect_denied(
+            "PutObject outside own user prefix (photos/_other_test)",
+            lambda: self.client.put_object(
+                Bucket=self.bucket,
+                Key=f"photos/_other_test_{self.run_id}.txt",
+                Body=b"x",
             ),
         )
         if version_id:
@@ -223,8 +235,14 @@ class Tester:
             lambda: self.client.list_objects_v2(Bucket=self.bucket),
         )
         self.expect_denied(
-            "ListObjectsV2 outside photos/ (index/)",
+            "ListObjectsV2 outside own prefix (index/)",
             lambda: self.client.list_objects_v2(Bucket=self.bucket, Prefix="index/"),
+        )
+        self.expect_denied(
+            "ListObjectsV2 outside own user prefix (photos/_other_test/)",
+            lambda: self.client.list_objects_v2(
+                Bucket=self.bucket, Prefix="photos/_other_test/"
+            ),
         )
 
         # --- summary ---

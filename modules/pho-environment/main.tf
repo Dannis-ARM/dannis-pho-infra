@@ -30,6 +30,10 @@ output "ram_user_names" {
   value = module.ram_pho.user_names
 }
 
-output "ram_policy_name" {
-  value = module.ram_pho.policy_name
+output "ram_policy_names" {
+  value = module.ram_pho.policy_names
+}
+
+output "ram_user_prefixes" {
+  value = module.ram_pho.user_prefixes
 }

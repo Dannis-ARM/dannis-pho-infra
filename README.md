@@ -8,7 +8,9 @@ one set of Terraform modules and one GitHub Actions pipeline.
 - **Versioning always enabled**; lifecycle archives current and noncurrent
   versions under `photos/` to **Archive**
 - **Archive Direct Read** enabled so archived photos stay readable without restore
-- **Least-privilege RAM users** per family member (no delete, no bucket config)
+- **Per-member isolation**: each family member has their own RAM user, RAM policy,
+  and prefix (`photos/<name>/`) in the shared bucket
+- **Least-privilege**: no delete, no bucket configuration, and no access to other members' prefixes
 - **Public access blocked**, Terraform `prevent_destroy` guards on stateful resources
 
 > [!NOTE]
@@ -19,22 +21,25 @@ one set of Terraform modules and one GitHub Actions pipeline.
 ## Architecture
 
 ```
-Pho (iPhone) ── S3-compatible API ──▶ OSS bucket /photos/
+Pho (iPhone) ── S3-compatible API ──▶ OSS bucket /photos/<user>/
                                          │
               Lifecycle (30d default) ───┼──▶ Archive (current + noncurrent)
                                          │
          Archive Direct Read (enabled) ◀─┘    transparent reads, no restore
 ```
 
-Per environment, Terraform creates:
+Per environment, Terraform creates one shared bucket and, per family member,
+one RAM user, policy, and attachment. Each user's policy only allows access to
+their own prefix (`photos/<name>/`), so a leaked AccessKey cannot reach another
+member's photos.
 
 | Resource | Purpose |
 |---|---|
-| `alicloud_oss_bucket` | Bucket, versioning, AES256, lifecycle rules |
+| `alicloud_oss_bucket` | Shared bucket, versioning, AES256, lifecycle rules |
 | `alicloud_oss_bucket_acl` | Private access |
 | `alicloud_oss_bucket_public_access_block` | Block all public access |
 | `alicloud_oss_bucket_archive_direct_read` | Real-time reads of Archive objects |
-| `alicloud_ram_user` + `alicloud_ram_policy` + attachment | One `pho-<env>-<name>` user per family member, attached to `pho-<env>-family-photo-access` |
+| `alicloud_ram_user` + `alicloud_ram_policy` + attachment | Per member: user `pho-<env>-<name>`, policy `pho-<env>-<name>-access`, scoped to `photos/<name>/` |
 
 Dev and prod use the same module code; only bucket name, RAM names, state
 prefix, and tfvars differ. RAM user and policy names are prefixed with
@@ -46,7 +51,7 @@ prefix, and tfvars differ. RAM user and policy names are prefixed with
 modules/
   pho-environment/        composes the bucket + RAM modules for one environment
   oss-photo-bucket/       bucket, ACL, public access block, archive direct read, lifecycle
-  ram-pho/                RAM users, custom policy, attachments, ram-policy.json
+  ram-pho/                per-user RAM users, policies, attachments, ram-policy.json
 environments/
   dev|prod/
     backend.tf            OSS remote state (prefix dannis-pho-infra/<env>) + TableStore lock
@@ -115,9 +120,10 @@ Outputs after apply:
 |---|---|
 | `endpoint` | `https://oss-<region>.aliyuncs.com` — configure in Pho |
 | `region` | Region name, e.g. `cn-hangzhou` |
-| `bucket_name` | OSS bucket name |
-| `ram_user_names` | Created RAM users |
-| `ram_policy_name` | Attached custom policy |
+| `bucket_name` | Shared OSS bucket name |
+| `ram_user_names` | Map of member name → RAM user (e.g. `pho-dev-yuyang`) |
+| `ram_policy_names` | Map of member name → attached policy (e.g. `pho-dev-yuyang-access`) |
+| `ram_user_prefixes` | Map of member name → assigned prefix (e.g. `photos/yuyang/`) |
 
 ### 3. Create AccessKeys manually
 
@@ -127,13 +133,16 @@ entry:
 
 1. Alibaba Cloud console → RAM → Users → create AccessKey.
 2. Store the AccessKey in a password manager.
-3. Use it as the S3-compatible key in Pho (bucket/prefix `photos/`).
+3. Use it as the S3-compatible key in Pho with prefix `photos/<name>/` (the
+   user only has access to their own prefix).
 
 ### 4. Verify the AccessKey
 
 `scripts/verify_access.py` reads `ALIBABA_CLOUD_ACCESS_KEY_ID`,
-`ALIBABA_CLOUD_ACCESS_KEY_SECRET`, `OSS_BUCKET`, and `OSS_REGION` from a root
-`.env` file or the environment. It never prints secrets.
+`ALIBABA_CLOUD_ACCESS_KEY_SECRET`, `OSS_BUCKET`, `OSS_REGION`, and
+`OSS_PREFIX` from a root `.env` file or the environment. For each member set
+`OSS_PREFIX=photos/<name>` (for example `OSS_PREFIX=photos/yuyang`) and use
+that member's AccessKey. It never prints secrets.
 
 ```bash
 uv run scripts/verify_access.py
@@ -142,16 +151,17 @@ uv run scripts/verify_access.py --skip-multipart   # skip the 5 MiB upload test
 
 | Expected result | Checks |
 |---|---|
-| **Allowed** | HeadBucket, GetBucketLocation, ListBuckets, PutObject/GetObject under `photos/`, ListObjectsV2 under `photos/_access_test/`, multipart upload |
-| **Denied** | PutObject outside `photos/`, DeleteObject, DeleteObjectVersion, ListObjectsV2 at bucket root or outside `photos/` |
+| **Allowed** | HeadBucket, GetBucketLocation, ListBuckets, PutObject/GetObject/ListObjectsV2/multipart under `OSS_PREFIX/` |
+| **Denied** | PutObject/ListObjectsV2 outside `OSS_PREFIX/` (including other members' prefixes and bucket root), DeleteObject, DeleteObjectVersion |
 
-Test objects remain under `photos/_access_test/<run-id>/` because the key has
-no delete permission; remove them later as the bucket owner. Exit code `0`
+Test objects remain under `<OSS_PREFIX>/_access_test/<run-id>/` because the key
+has no delete permission; remove them later as the bucket owner. Exit code `0`
 means every check matched expectations.
 
-If the S3-compatible API reports signature or addressing errors, set
-`OSS_ADDRESSING_STYLE` (`path` default, or `virtual`) and
-`OSS_SIGNATURE_VERSION` (`s3v4` default, or `s3`) in `.env`.
+OSS requires virtual-hosted-style requests for S3-compatible access;
+`OSS_ADDRESSING_STYLE` defaults to `virtual` (`path` is also accepted) and
+`OSS_SIGNATURE_VERSION` defaults to `s3v4` (`s3` is also accepted). Override
+them in `.env` only if needed.
 
 ## CI/CD with GitHub Actions
 
@@ -190,13 +200,15 @@ applies.
 - **Versioning** is hardcoded `Enabled` in the module, not a variable.
 - **Noncurrent versions are archived, never auto-expired**; lifecycle has no
   `expiration` rule for photos.
-- **Pho RAM policy** allows only `photos/*` reads/writes/list/multipart plus
-  read-only bucket metadata (`HeadBucket`, `GetBucketInfo`,
-  `GetBucketLocation`) and account-level `ListBuckets` (needed by S3 drive
-  clients), and explicitly denies `DeleteObject`, `DeleteObjectVersion`,
-  `DeleteBucket`, and bucket configuration writes.
+- **Per-user RAM policies**: each member's policy allows only
+  `photos/<name>/*` reads/writes/list/multipart, plus read-only bucket metadata
+  (`HeadBucket`, `GetBucketInfo`, `GetBucketLocation`) and account-level
+  `ListBuckets` (needed by S3 drive clients). All policies explicitly deny
+  `DeleteObject`, `DeleteObjectVersion`, `DeleteBucket`, and bucket
+  configuration writes.
 - **Public access** is blocked at bucket level and ACL is `private`.
-- **`prevent_destroy`** is set on the bucket, RAM users, and policy.
+- **`prevent_destroy`** is set on the bucket and RAM users; RAM policies are
+  recreated by Terraform if removed.
 - **No AccessKeys in Terraform**: secrets stay out of state and git.
 
 > [!CAUTION]
