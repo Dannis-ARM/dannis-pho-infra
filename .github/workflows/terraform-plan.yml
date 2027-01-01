@@ -22,7 +22,7 @@ jobs:
     environment: ${{ matrix.env }}
     defaults:
       run:
-        working-directory: environments/${{ matrix.env }}
+        working-directory: environments
     env:
       ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
       ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
@@ -32,10 +32,11 @@ jobs:
         with:
           terraform_version: "1.17.3"
       - name: Format check
-        run: terraform fmt -check -recursive ../..
+        working-directory: .
+        run: terraform fmt -check -recursive .
       - name: Init
-        run: terraform init -input=false
+        run: terraform init -input=false -backend-config=${{ matrix.env }}/backend.hcl
       - name: Validate
         run: terraform validate
       - name: Plan
-        run: terraform plan -no-color -input=false -lock-timeout=5m
+        run: terraform plan -no-color -input=false -lock-timeout=5m -var-file=${{ matrix.env }}/terraform.tfvars

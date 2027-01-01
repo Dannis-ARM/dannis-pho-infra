@@ -1,26 +1,29 @@
 # dannis-pho-infra
 
 Terraform infrastructure for a family photo archive on Alibaba Cloud OSS, built
-for the Pho iPhone photo app. Two isolated environments (`dev`, `prod`) share
-one set of Terraform modules and one GitHub Actions pipeline.
+for the [Pho](https://pho.tools/zh/) iPhone photo app. Two isolated environments
+(`dev`, `prod`) share one root configuration and one GitHub Actions pipeline.
 
-- **Standard** OSS bucket, LRS redundancy, AES256 encryption, private ACL
-- **Versioning always enabled**; lifecycle archives current and noncurrent
+## Highlights
+
+- **Standard** OSS bucket with LRS redundancy, AES256 encryption, and private ACL
+- **Versioning always enabled**; lifecycle rules archive current and noncurrent
   versions under `photos/` to **Archive**
-- **Archive Direct Read** enabled so archived photos stay readable without restore
-- **Per-member isolation**: each family member has their own RAM user, RAM policy,
+- **Archive Direct Read** enabled, so archived photos remain readable without restore
+- **Per-member isolation**: each family member gets a dedicated RAM user, policy,
   and prefix (`photos/<name>/`) in the shared bucket
-- **Least-privilege**: no delete, no bucket configuration, and no access to other members' prefixes
-- **Public access blocked**, Terraform `prevent_destroy` guards on stateful resources
+- **Least privilege**: no delete, no bucket configuration writes, and no access
+  to other members' prefixes
+- **Public access blocked** and Terraform `prevent_destroy` guards on stateful resources
 
 > [!NOTE]
-> Terraform manages **infrastructure only** — buckets, lifecycle, RAM users and
-> policies. Photo objects are uploaded by Pho, and AccessKeys are created
+> Terraform manages **infrastructure only** — buckets, lifecycle rules, RAM users,
+> and policies. Photo objects are uploaded by Pho, and AccessKeys are created
 > manually and never stored in Terraform state.
 
 ## Architecture
 
-```
+```text
 Pho (iPhone) ── S3-compatible API ──▶ OSS bucket /photos/<user>/
                                          │
               Lifecycle (30d default) ───┼──▶ Archive (current + noncurrent)
@@ -28,9 +31,9 @@ Pho (iPhone) ── S3-compatible API ──▶ OSS bucket /photos/<user>/
          Archive Direct Read (enabled) ◀─┘    transparent reads, no restore
 ```
 
-Per environment, Terraform creates one shared bucket and, per family member,
-one RAM user, policy, and attachment. Each user's policy only allows access to
-their own prefix (`photos/<name>/`), so a leaked AccessKey cannot reach another
+Each environment has one shared bucket and, per family member, one RAM user,
+one policy, and one attachment. A member's policy only allows access to their
+own prefix (`photos/<name>/`), so a leaked AccessKey cannot reach another
 member's photos.
 
 | Resource | Purpose |
@@ -41,28 +44,28 @@ member's photos.
 | `alicloud_oss_bucket_archive_direct_read` | Real-time reads of Archive objects |
 | `alicloud_ram_user` + `alicloud_ram_policy` + attachment | Per member: user `pho-<env>-<name>`, policy `pho-<env>-<name>-access`, scoped to `photos/<name>/` |
 
-Dev and prod use the same module code; only bucket name, RAM names, state
-prefix, and tfvars differ. RAM user and policy names are prefixed with
-`pho-<env>-` because RAM resources are account-global.
+Dev and prod use the same root configuration and modules. Only bucket name, RAM
+names, state prefix, and tfvars differ. RAM user and policy names are prefixed
+with `pho-<env>-` because RAM resources are account-global.
 
 ## Repository layout
 
-```
+```text
 modules/
   pho-environment/        composes the bucket + RAM modules for one environment
   oss-photo-bucket/       bucket, ACL, public access block, archive direct read, lifecycle
   ram-pho/                per-user RAM users, policies, attachments, ram-policy.json
 environments/
+  main.tf                 single root: backend, provider, module "pho", outputs
+  variables.tf            single root variables (environment, region, bucket_name, ...)
   dev|prod/
-    backend.tf            OSS remote state (prefix dannis-pho-infra/<env>) + TableStore lock
-    main.tf               provider + module "pho"
-    variables.tf
-    terraform.tfvars        committed; non-sensitive inputs (region, bucket_name, family_users)
+    backend.hcl           per-env state prefix (dannis-pho-infra/<env>)
+    terraform.tfvars      committed; non-sensitive inputs (environment, region, bucket_name, family_users)
 scripts/
-  install-terraform.sh    download, checksum-verify, and install Terraform (you run it)
+  install-terraform.sh    download, checksum-verify, and install Terraform
   verify_access.py        test a Pho AccessKey against the RAM policy (run with uv)
 .github/workflows/
-  terraform-plan.yml      read-only checks on PR
+  terraform-plan.yml      read-only checks on PR for dev and prod
   terraform-apply.yml     apply dev on main; apply prod on release tags
 AGENTS.md                 repository conventions for AI agents
 ```
@@ -70,11 +73,11 @@ AGENTS.md                 repository conventions for AI agents
 ## Prerequisites
 
 - Terraform `>= 1.6.0`, provider `aliyun/alicloud ~> 2.8` (fetched by `terraform init`)
-- Out-of-band state infrastructure referenced by `environments/*/backend.tf`:
-  an OSS state bucket and a TableStore lock table. These are **not** managed by
-  this repository.
+- Out-of-band state infrastructure referenced by `environments/main.tf` and
+  `environments/<env>/backend.hcl`: an OSS state bucket and a TableStore lock
+  table. These are **not** managed by this repository.
 - Alibaba Cloud credentials with OSS + RAM permissions for local runs
-- `uv` for the verification script, `jq` + `curl` + `unzip` for the install script
+- `uv` for the verification script; `jq` + `curl` + `unzip` for the install script
 
 ## Quick start
 
@@ -87,27 +90,36 @@ bash scripts/install-terraform.sh 1.9.8      # or pin a version
 
 Installs to `~/.local/bin/terraform` (override with `INSTALL_DIR=...`), verifies
 the official SHA256, and needs no sudo. You can also use any Terraform binary
-you already have on `PATH`.
+already on `PATH`.
 
 ### 2. Configure and apply an environment
 
 `environments/dev/terraform.tfvars` and `environments/prod/terraform.tfvars`
-are committed and hold the non-sensitive inputs (`region`, `bucket_name`,
-`family_users`, lifecycle days). Edit them via a normal PR.
+are committed and hold non-sensitive inputs (`environment`, `region`,
+`bucket_name`, `family_users`, lifecycle days). Edit them via a normal PR.
 
 ```bash
 export ALIBABA_CLOUD_ACCESS_KEY_ID=...
 export ALIBABA_CLOUD_ACCESS_KEY_SECRET=...
 # optional: export ALIBABA_CLOUD_REGION_ID=cn-hangzhou
 
-cd environments/dev
-terraform init
+cd environments
+terraform init -backend-config=dev/backend.hcl
 terraform validate
-terraform plan
-terraform apply
+terraform plan -var-file=dev/terraform.tfvars
+terraform apply -var-file=dev/terraform.tfvars
 ```
 
-Repeat in `environments/prod` for production. Never put credentials in tfvars.
+For production, run the same commands with `prod/backend.hcl` and
+`prod/terraform.tfvars`. When switching environments in an already-initialized
+directory, add `-reconfigure` to `terraform init` so the backend prefix changes:
+
+```bash
+terraform init -reconfigure -backend-config=prod/backend.hcl
+terraform plan -var-file=prod/terraform.tfvars
+```
+
+Never put credentials in tfvars.
 
 > [!IMPORTANT]
 > Use the current Alibaba Cloud variable names
@@ -127,22 +139,20 @@ Outputs after apply:
 
 ### 3. Create AccessKeys manually
 
-Terraform intentionally does **not** create AccessKeys: a generated Secret
-would be written to Terraform state in plaintext. For each `ram_user_names`
-entry:
+Terraform intentionally does **not** create AccessKeys: a generated secret would
+be written to Terraform state in plaintext. For each `ram_user_names` entry:
 
 1. Alibaba Cloud console → RAM → Users → create AccessKey.
 2. Store the AccessKey in a password manager.
-3. Use it as the S3-compatible key in Pho with prefix `photos/<name>/` (the
-   user only has access to their own prefix).
+3. Use it as the S3-compatible key in Pho with prefix `photos/<name>/`.
 
 ### 4. Verify the AccessKey
 
 `scripts/verify_access.py` reads `ALIBABA_CLOUD_ACCESS_KEY_ID`,
-`ALIBABA_CLOUD_ACCESS_KEY_SECRET`, `OSS_BUCKET`, `OSS_REGION`, and
-`OSS_PREFIX` from a root `.env` file or the environment. For each member set
-`OSS_PREFIX=photos/<name>` (for example `OSS_PREFIX=photos/yuyang`) and use
-that member's AccessKey. It never prints secrets.
+`ALIBABA_CLOUD_ACCESS_KEY_SECRET`, `OSS_BUCKET`, `OSS_REGION`, and `OSS_PREFIX`
+from a root `.env` file or the environment. For each member, set
+`OSS_PREFIX=photos/<name>` (for example `OSS_PREFIX=photos/yuyang`) and use that
+member's AccessKey. The script never prints secrets.
 
 ```bash
 uv run scripts/verify_access.py
@@ -154,9 +164,10 @@ uv run scripts/verify_access.py --skip-multipart   # skip the 5 MiB upload test
 | **Allowed** | HeadBucket, GetBucketLocation, ListBuckets, PutObject/GetObject/ListObjectsV2/multipart under `OSS_PREFIX/` |
 | **Denied** | PutObject/ListObjectsV2 outside `OSS_PREFIX/` (including other members' prefixes and bucket root), DeleteObject, DeleteObjectVersion |
 
-Test objects remain under `<OSS_PREFIX>/_access_test/<run-id>/` because the key
-has no delete permission; remove them later as the bucket owner. Exit code `0`
-means every check matched expectations.
+> [!NOTE]
+> Test objects remain under `<OSS_PREFIX>/_access_test/<run-id>/` because the key
+> has no delete permission; remove them later as the bucket owner. Exit code `0`
+> means every check matched expectations.
 
 OSS requires virtual-hosted-style requests for S3-compatible access;
 `OSS_ADDRESSING_STYLE` defaults to `virtual` (`path` is also accepted) and
@@ -183,7 +194,8 @@ Configure each GitHub Environment (`dev`, `prod`):
 | Secret | `ALIBABA_CLOUD_ACCESS_KEY_SECRET` | Matching AccessKey Secret |
 
 Non-sensitive inputs come from the committed
-`environments/<env>/terraform.tfvars`; no `TF_VAR_*` variables are needed in CI.
+`environments/<env>/terraform.tfvars` and the state prefix from
+`environments/<env>/backend.hcl`; no `TF_VAR_*` variables are needed in CI.
 
 > [!WARNING]
 > Add **Required reviewers** to the `prod` GitHub Environment. Prod applies run
@@ -233,6 +245,3 @@ applies.
 - **Validation**: CI runs `terraform validate` on every PR. Run it locally after
   changing modules; a live `terraform apply` is still required to confirm cloud
   API behavior.
-
-### User Tools
-https://pho.tools/zh/
